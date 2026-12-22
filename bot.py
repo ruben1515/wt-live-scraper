@@ -158,8 +158,9 @@ class WTLiveBot(discord.Client):
         embed: discord.Embed | None = None
 
         if isinstance(old_parent, (discord.TextChannel, discord.ForumChannel)) and old_message_id:
+            msg_container = old_thread if isinstance(old_parent, discord.ForumChannel) else old_parent
             try:
-                old_message = await old_parent.fetch_message(int(old_message_id))
+                old_message = await msg_container.fetch_message(int(old_message_id))
                 if old_message.embeds:
                     embed = old_message.embeds[0].copy()
                     embed.color = discord.Color.from_rgb(255, 105, 180)
@@ -182,7 +183,11 @@ class WTLiveBot(discord.Client):
 
         try:
             if isinstance(target_channel, discord.ForumChannel):
-                created = await target_channel.create_thread(name=old_thread.name, embed=embed)
+                created = await target_channel.create_thread(
+                    name=old_thread.name,
+                    auto_archive_duration=4320,
+                    embed=embed,
+                )
                 new_thread = created.thread
                 new_message = created.message
             else:
