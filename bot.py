@@ -402,13 +402,21 @@ class WTLiveBot(discord.Client):
             except discord.HTTPException:
                 logger.warning("Could not add 👍 reaction to message %s (check Add Reactions permission).", message.id)
 
-            # Post any additional preview images inside the thread, or a short link so Discord always shows "See Thread"
+            # Post hashtags + extra preview images (or WT Live link) inside the thread
+            tags_line = " ".join(post.hashtags)
+            if len(tags_line) > 1800:
+                tags_line = tags_line[:1797].rstrip() + "..."
+
             if len(post.image_urls) > 1:
-                extra_urls = post.image_urls[1:10]
-                for img_url in extra_urls:
+                if tags_line:
+                    await thread.send(tags_line)
+                for img_url in post.image_urls[1:10]:
                     await thread.send(img_url)
             else:
-                await thread.send(f"🔗 View on WT Live: <{post.post_url}>")
+                starter = f"🔗 View on WT Live: <{post.post_url}>"
+                if tags_line:
+                    starter = f"{starter}\n{tags_line}"
+                await thread.send(starter)
 
             logger.info(
                 "Created thread %r (%s) in #%s for post %s (anime=%s)",

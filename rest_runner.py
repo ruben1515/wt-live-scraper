@@ -97,7 +97,17 @@ class DiscordRestClient:
             except Exception:
                 logger.warning("Could not add 👍 reaction to message %s (check Add Reactions permission).", msg_id)
 
+        tags_line = " ".join(post.hashtags)
+        if len(tags_line) > 1800:
+            tags_line = tags_line[:1797].rstrip() + "..."
+
         if len(post.image_urls) > 1:
+            if tags_line:
+                await self._request(
+                    "POST",
+                    f"/channels/{thread_id}/messages",
+                    {"content": tags_line},
+                )
             for img_url in post.image_urls[1:10]:
                 await self._request(
                     "POST",
@@ -105,10 +115,13 @@ class DiscordRestClient:
                     {"content": img_url},
                 )
         else:
+            starter = f"🔗 View on WT Live: <{post.post_url}>"
+            if tags_line:
+                starter = f"{starter}\n{tags_line}"
             await self._request(
                 "POST",
                 f"/channels/{thread_id}/messages",
-                {"content": f"🔗 View on WT Live: <{post.post_url}>"},
+                {"content": starter},
             )
 
         return msg_id, thread_id
