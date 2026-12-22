@@ -172,7 +172,7 @@ def parse_post(
 
     images_raw = raw.get("images") or []
     image_urls = tuple(
-        str(img["src"])
+        str(img["src"]).replace("_lq/", "_mq/")
         for img in images_raw
         if isinstance(img, dict) and img.get("src")
     )

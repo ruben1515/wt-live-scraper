@@ -76,6 +76,17 @@ class ParserAndStorageTests(unittest.TestCase):
         self.assertEqual(parsed.file_name, "TFP_F35.zip")
         self.assertIn("#camouflage", parsed.hashtags)
 
+    def test_lq_image_upgraded_to_mq(self) -> None:
+        raw = {
+            "id": 555,
+            "images": [{"src": "https://cdn-live.warthunder.com/uploads/a8/ba/22/hash_lq/cover.png"}],
+        }
+        parsed = parse_post(raw)
+        self.assertEqual(
+            parsed.image_urls[0],
+            "https://cdn-live.warthunder.com/uploads/a8/ba/22/hash_mq/cover.png",
+        )
+
     def test_anime_hashtag_case_insensitive(self) -> None:
         parsed = parse_post(SAMPLE_ANIME_POST)
         self.assertTrue(parsed.is_anime)
