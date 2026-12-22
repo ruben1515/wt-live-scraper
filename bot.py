@@ -393,7 +393,17 @@ class WTLiveBot(discord.Client):
         embed = build_post_embed(post)
         try:
             if isinstance(channel, discord.ForumChannel):
-                created = await channel.create_thread(name=post.title, embed=embed)
+                preview: str | None = None
+                if not post.image_urls and post.description_text:
+                    preview = post.description_text.strip()
+                    if len(preview) > 500:
+                        preview = preview[:497].rstrip() + "..."
+                created = await channel.create_thread(
+                    name=post.title,
+                    content=preview,
+                    auto_archive_duration=4320,
+                    embed=embed,
+                )
                 thread = created.thread
                 message = created.message
             else:
