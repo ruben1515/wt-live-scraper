@@ -60,13 +60,19 @@ class DiscordRestClient:
         embed_dict = build_post_embed(post).to_dict()
 
         if channel_type == 15:  # Guild Forum channel
+            msg_payload: dict[str, Any] = {"embeds": [embed_dict]}
+            if not post.image_urls and post.description_text:
+                preview = post.description_text.strip()
+                if len(preview) > 500:
+                    preview = preview[:497].rstrip() + "..."
+                msg_payload["content"] = preview
             res = await self._request(
                 "POST",
                 f"/channels/{channel_id}/threads",
                 {
                     "name": post.title,
                     "auto_archive_duration": 4320,
-                    "message": {"embeds": [embed_dict]},
+                    "message": msg_payload,
                 },
             )
             thread_id = int(res["id"])
