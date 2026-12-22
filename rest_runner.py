@@ -253,6 +253,11 @@ async def run_once(settings: Settings) -> None:
                     logger.exception("Error processing category %s", spec.key)
 
                 await asyncio.sleep(settings.category_delay_seconds)
+
+            if store.get_state("reactions_backfilled") != "1":
+                logger.info("Running one-time 👍 reaction backfill for existing posts...")
+                await backfill_reactions(settings)
+                store.set_state("reactions_backfilled", "1")
     finally:
         store.close()
 
