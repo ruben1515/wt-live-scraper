@@ -298,6 +298,7 @@ class WTLiveBot(discord.Client):
 
         bot_contents: list[str] = []
         user_comments: list[tuple[str, str | None, str]] = []
+        member_cache: dict[int, discord.Member | None] = {}
         async for msg in old_thread.history(limit=100, oldest_first=True):
             if old_message_id and msg.id == int(old_message_id):
                 continue
@@ -315,10 +316,24 @@ class WTLiveBot(discord.Client):
                 parts.append(att.url)
             body = "\n".join(parts).strip()
             if body:
+                author_obj: discord.User | discord.Member = msg.author
+                if not isinstance(author_obj, discord.Member) and old_thread.guild is not None:
+                    uid = author_obj.id
+                    if uid not in member_cache:
+                        cached = old_thread.guild.get_member(uid)
+                        if cached is None:
+                            try:
+                                cached = await old_thread.guild.fetch_member(uid)
+                            except discord.HTTPException:
+                                cached = None
+                        member_cache[uid] = cached
+                    if member_cache[uid] is not None:
+                        author_obj = member_cache[uid]  # type: ignore[assignment]
+
                 user_comments.append(
                     (
-                        msg.author.display_name,
-                        msg.author.display_avatar.url if msg.author.display_avatar else None,
+                        author_obj.display_name,
+                        author_obj.display_avatar.url if author_obj.display_avatar else None,
                         body[:1900],
                     )
                 )
