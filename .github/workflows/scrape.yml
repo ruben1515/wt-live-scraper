@@ -1,0 +1,50 @@
+name: WT Live Scraper
+
+on:
+  schedule:
+    # Runs every 5 minutes (GitHub Actions minimum cron interval)
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+
+jobs:
+  scrape:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Restore seen-posts database
+        uses: actions/cache/restore@v4
+        id: db-cache
+        with:
+          path: data/posted.db
+          key: wt-live-db-${{ github.run_id }}
+          restore-keys: |
+            wt-live-db-
+
+      - name: Run scraper once
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
+          SEED_ON_FIRST_RUN: "false"
+          SCRAPE_SINCE: "2026-12-22T01:43:41+01:00"
+          ANIME_HASHTAGS: "#anime,#furry"
+          ANIME_KEYWORDS: "anime,furry,#animeskin,#itasha"
+          WT_LIVE_LANGUAGES: "en,ru"
+          WT_LIVE_COOKIE: ${{ secrets.WT_LIVE_COOKIE }}
+        run: python main.py --once
+
+      - name: Save seen-posts database
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/posted.db
+          key: wt-live-db-${{ github.run_id }}
