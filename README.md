@@ -14,12 +14,14 @@ Scrapes new posts from `live.warthunder.com` (`get_regular/` endpoints) across a
 1. **Create a Discord Bot**
    - Go to the [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** → **Bot**.
    - Copy the Bot Token.
-   - Invite the bot to your server with permissions:
+   - Invite the bot to your server with scopes **`bot`** + **`applications.commands`** and permissions:
      - `View Channels`
      - `Send Messages`
      - `Send Messages in Threads`
      - `Create Public Threads`
      - `Embed Links`
+     - `Manage Threads` *(needed for `/move-anime`)*
+     - `Manage Messages` *(needed for `/move-anime`)*
 
 2. **Install dependencies** (Python 3.10+):
    ```powershell
