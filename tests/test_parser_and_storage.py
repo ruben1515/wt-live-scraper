@@ -217,6 +217,26 @@ class ParserAndStorageTests(unittest.TestCase):
 
         self.assertEqual([(p.post_id, p.language) for p in posts], [(301, "en"), (303, "ru")])
 
+    def test_fetch_single_post_finds_target_id(self) -> None:
+        scraper = WTLiveScraper(languages=("en",), max_pages=3, page_delay_seconds=0)
+        cat = CategorySpec(key="camouflages", api_content="camouflage", channel_prefix="camouflages")
+
+        async def fake_fetch(session, category, page=0, search_string=None, lang="en"):
+            if search_string:
+                return []
+            if page == 0:
+                return [{"id": 501, "created": 1000}]
+            if page == 1:
+                return [{"id": 502, "created": 900, "description": "<p>Maus.</p>"}]
+            return []
+
+        scraper._fetch_raw_list = AsyncMock(side_effect=fake_fetch)  # type: ignore[method-assign]
+        found = asyncio.run(scraper.fetch_single_post(None, cat, 502))  # type: ignore[arg-type]
+        self.assertIsNotNone(found)
+        assert found is not None
+        self.assertEqual(found.post_id, 502)
+        self.assertEqual(found.title, "Maus.")
+
     def test_anime_keywords_and_db_move(self) -> None:
         raw = {
             "id": 1253930,

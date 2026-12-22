@@ -114,6 +114,96 @@ class WTLiveBot(discord.Client):
         async def move_anime(interaction: discord.Interaction) -> None:
             await self._handle_move_anime(interaction)
 
+        @self.tree.command(
+            name="rescrape",
+            description="Re-scrape this post from WT Live and repost it cleanly",
+        )
+        @app_commands.default_permissions(manage_threads=True)
+        async def rescrape(interaction: discord.Interaction) -> None:
+            await self._handle_rescrape(interaction)
+
+    async def _handle_rescrape(self, interaction: discord.Interaction) -> None:
+        if not isinstance(interaction.channel, discord.Thread):
+            await interaction.response.send_message(
+                "Run `/rescrape` inside a post thread created by the bot.",
+                ephemeral=True,
+            )
+            return
+
+        old_thread = interaction.channel
+        record = self.store.get_by_thread_id(old_thread.id)
+        if record is None:
+            await interaction.response.send_message(
+                "This thread was not found in the bot's database.",
+                ephemeral=True,
+            )
+            return
+
+        if not self.channel_map:
+            self._resolve_channels()
+
+        category_key = str(record["category_key"])
+        spec = next((c for c in CATEGORIES if c.key == category_key), None)
+        if spec is None:
+            await interaction.response.send_message(
+                f"Unknown category `{category_key}`.",
+                ephemeral=True,
+            )
+            return
+
+        await interaction.response.defer(ephemeral=True)
+        if self.http_session is None:
+            self.http_session = aiohttp.ClientSession()
+
+        post = await self.scraper.fetch_single_post(
+            self.http_session,
+            spec,
+            int(record["post_id"]),
+        )
+        if post is None:
+            await interaction.followup.send(
+                f"Could not find post `{record['post_id']}` in recent WT Live pages.",
+                ephemeral=True,
+            )
+            return
+
+        is_anime = bool(record["is_anime"]) or post.is_anime
+        target_channel = self.channel_map.get((category_key, is_anime))
+        if target_channel is None:
+            await interaction.followup.send(
+                f"No channel mapped for (`{category_key}`, anime={is_anime}).",
+                ephemeral=True,
+            )
+            return
+
+        new_msg_id, new_thread_id = await self._publish_post(target_channel, post)
+        if new_msg_id is None and new_thread_id is None:
+            await interaction.followup.send("Failed to repost to Discord.", ephemeral=True)
+            return
+
+        self.store.update_location(
+            post_id=post.post_id,
+            is_anime=is_anime,
+            discord_message_id=new_msg_id,
+            discord_thread_id=new_thread_id,
+        )
+
+        new_mention = f"<#{new_thread_id}>" if new_thread_id else "the channel"
+        await interaction.followup.send(f"Re-scraped and reposted to {new_mention}.", ephemeral=True)
+
+        old_parent = old_thread.parent
+        old_message_id = record["discord_message_id"]
+        try:
+            await old_thread.delete()
+            if (
+                old_message_id
+                and isinstance(old_parent, discord.TextChannel)
+            ):
+                old_msg = await old_parent.fetch_message(int(old_message_id))
+                await old_msg.delete()
+        except discord.HTTPException:
+            logger.warning("Re-scraped post %s, but could not delete old thread/message.", post.post_id)
+
     async def _handle_move_anime(self, interaction: discord.Interaction) -> None:
         if not isinstance(interaction.channel, discord.Thread):
             await interaction.response.send_message(

@@ -237,3 +237,34 @@ class WTLiveScraper:
         # Sort chronologically (oldest first, newest last)
         posts.sort(key=lambda p: (p.created, p.post_id))
         return posts
+
+    async def fetch_single_post(
+        self,
+        session: aiohttp.ClientSession,
+        category: CategorySpec,
+        post_id: int,
+    ) -> ParsedPost | None:
+        """Find and parse a single post by ID across configured languages."""
+        for lang in self.languages:
+            for page in range(self.max_pages):
+                page_items = await self._fetch_raw_list(session, category, page=page, lang=lang)
+                if not page_items:
+                    break
+                for raw in page_items:
+                    if raw.get("id") is not None and int(raw["id"]) == post_id:
+                        anime_ids = await self._fetch_anime_ids(
+                            session,
+                            category,
+                            int(raw.get("created") or 0),
+                            lang=lang,
+                        )
+                        return parse_post(
+                            raw,
+                            base_url=self.base_url,
+                            anime_hashtags=self.anime_hashtags,
+                            anime_keywords=self.anime_keywords,
+                            force_anime=(post_id in anime_ids),
+                        )
+                if page + 1 < self.max_pages and self.page_delay_seconds > 0:
+                    await asyncio.sleep(self.page_delay_seconds)
+        return None
