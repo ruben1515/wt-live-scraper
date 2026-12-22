@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from datetime import datetime, timezone
 
 import aiohttp
@@ -87,6 +88,7 @@ class WTLiveBot(discord.Client):
 
     def __init__(self, settings: Settings) -> None:
         intents = discord.Intents.default()
+        intents.message_content = True
         super().__init__(intents=intents)
         self.settings = settings
         self.store = PostStore(settings.database_path)
@@ -168,6 +170,39 @@ class WTLiveBot(discord.Client):
             return
 
         is_anime = bool(record["is_anime"]) or post.is_anime
+        old_parent = old_thread.parent
+        old_message_id = record["discord_message_id"]
+
+        # Prefer editing the starter message in-place so the forum post, comments, and reactions stay intact
+        if old_message_id and isinstance(old_parent, (discord.TextChannel, discord.ForumChannel)):
+            msg_container = old_thread if isinstance(old_parent, discord.ForumChannel) else old_parent
+            try:
+                starter_msg = await msg_container.fetch_message(int(old_message_id))
+                new_embed = build_post_embed(post)
+                if is_anime:
+                    new_embed.color = discord.Color.from_rgb(255, 105, 180)
+                if post.image_urls:
+                    sep = "&" if "?" in post.image_urls[0] else "?"
+                    new_embed.set_image(url=f"{post.image_urls[0]}{sep}r={int(time.time())}")
+
+                edit_kwargs: dict[str, object] = {"embed": new_embed}
+                if isinstance(old_parent, discord.ForumChannel):
+                    preview: str | None = None
+                    if not post.image_urls and post.description_text:
+                        preview = post.description_text.strip()
+                        if len(preview) > 500:
+                            preview = preview[:497].rstrip() + "..."
+                    edit_kwargs["content"] = preview
+
+                await starter_msg.edit(**edit_kwargs)  # type: ignore[arg-type]
+                await interaction.followup.send(
+                    "Updated this post in-place (comments and reactions kept).",
+                    ephemeral=True,
+                )
+                return
+            except discord.HTTPException:
+                logger.warning("Could not edit starter message %s in-place; falling back to repost.", old_message_id)
+
         target_channel = self.channel_map.get((category_key, is_anime))
         if target_channel is None:
             await interaction.followup.send(
@@ -191,14 +226,9 @@ class WTLiveBot(discord.Client):
         new_mention = f"<#{new_thread_id}>" if new_thread_id else "the channel"
         await interaction.followup.send(f"Re-scraped and reposted to {new_mention}.", ephemeral=True)
 
-        old_parent = old_thread.parent
-        old_message_id = record["discord_message_id"]
         try:
             await old_thread.delete()
-            if (
-                old_message_id
-                and isinstance(old_parent, discord.TextChannel)
-            ):
+            if old_message_id and isinstance(old_parent, discord.TextChannel):
                 old_msg = await old_parent.fetch_message(int(old_message_id))
                 await old_msg.delete()
         except discord.HTTPException:
@@ -264,12 +294,32 @@ class WTLiveBot(discord.Client):
                 color=discord.Color.from_rgb(255, 105, 180),
             )
 
-        extra_contents: list[str] = []
-        async for msg in old_thread.history(limit=20, oldest_first=True):
+        bot_contents: list[str] = []
+        user_comments: list[tuple[str, str | None, str]] = []
+        async for msg in old_thread.history(limit=100, oldest_first=True):
             if old_message_id and msg.id == int(old_message_id):
                 continue
-            if self.user and msg.author.id == self.user.id and msg.content:
-                extra_contents.append(msg.content)
+            if msg.type not in (discord.MessageType.default, discord.MessageType.reply):
+                continue
+            if self.user and msg.author.id == self.user.id:
+                if msg.content:
+                    bot_contents.append(msg.content)
+                continue
+
+            parts: list[str] = []
+            if msg.content:
+                parts.append(msg.content)
+            for att in msg.attachments:
+                parts.append(att.url)
+            body = "\n".join(parts).strip()
+            if body:
+                user_comments.append(
+                    (
+                        msg.author.display_name,
+                        msg.author.display_avatar.url if msg.author.display_avatar else None,
+                        body[:1900],
+                    )
+                )
 
         try:
             if isinstance(target_channel, discord.ForumChannel):
@@ -287,8 +337,36 @@ class WTLiveBot(discord.Client):
                     auto_archive_duration=4320,
                 )
 
-            for content in extra_contents:
+            for content in bot_contents:
                 await new_thread.send(content)
+
+            if user_comments:
+                webhook: discord.Webhook | None = None
+                try:
+                    existing = await target_channel.webhooks()
+                    webhook = discord.utils.get(existing, name="WT-Live-Comment-Mover")
+                    if webhook is None:
+                        webhook = await target_channel.create_webhook(name="WT-Live-Comment-Mover")
+                except discord.HTTPException:
+                    webhook = None
+
+                for author_name, avatar_url, body in user_comments:
+                    if webhook is not None:
+                        try:
+                            await webhook.send(
+                                content=body,
+                                username=author_name[:80],
+                                avatar_url=avatar_url,
+                                thread=new_thread,
+                                allowed_mentions=discord.AllowedMentions.none(),
+                            )
+                            continue
+                        except discord.HTTPException:
+                            pass
+                    await new_thread.send(
+                        f"💬 **{author_name}**: {body}"[:2000],
+                        allowed_mentions=discord.AllowedMentions.none(),
+                    )
 
             self.store.update_location(
                 post_id=int(record["post_id"]),
