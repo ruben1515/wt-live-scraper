@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 import time
 from datetime import datetime, timezone
 
@@ -18,6 +19,7 @@ from scraper import WTLiveScraper
 from storage import PostStore
 
 logger = logging.getLogger(__name__)
+_FOOTER_POST_ID_RE = re.compile(r"Post #(\d+)")
 
 
 def _format_size(num_bytes: int | None) -> str:
@@ -476,6 +478,59 @@ class WTLiveBot(discord.Client):
     @poll_loop.before_loop
     async def before_poll_loop(self) -> None:
         await self.wait_until_ready()
+        if not self.channel_map:
+            self._resolve_channels()
+        await self._sync_existing_threads_to_db()
+
+    async def _sync_existing_threads_to_db(self) -> None:
+        """Record any existing Discord threads missing from posted.db so they are never duplicated."""
+        guild = self.get_guild(self.settings.guild_id)
+        if guild is None or not self.channel_map:
+            return
+
+        channel_meta: dict[int, tuple[str, bool, discord.TextChannel | discord.ForumChannel]] = {
+            ch.id: (cat_key, is_anime, ch)
+            for (cat_key, is_anime), ch in self.channel_map.items()
+        }
+
+        candidates: list[discord.Thread] = [
+            th for th in guild.threads if th.parent_id in channel_meta
+        ]
+        for _, _, ch in channel_meta.values():
+            try:
+                async for th in ch.archived_threads(limit=50):
+                    candidates.append(th)
+            except discord.HTTPException:
+                pass
+
+        synced = 0
+        for th in candidates:
+            if th.parent_id is None or self.store.get_by_thread_id(th.id) is not None:
+                continue
+            cat_key, is_anime, parent_ch = channel_meta[th.parent_id]
+            try:
+                msg_container = th if isinstance(parent_ch, discord.ForumChannel) else parent_ch
+                starter = await msg_container.fetch_message(th.id)
+                if not starter.embeds:
+                    continue
+                footer_text = (starter.embeds[0].footer.text or "") if starter.embeds[0].footer else ""
+                match = _FOOTER_POST_ID_RE.search(footer_text)
+                if not match:
+                    continue
+                post_id = int(match.group(1))
+                self.store.mark_seen(
+                    post_id=post_id,
+                    category_key=cat_key,
+                    is_anime=is_anime,
+                    discord_message_id=starter.id,
+                    discord_thread_id=th.id,
+                )
+                synced += 1
+            except discord.HTTPException:
+                continue
+
+        if synced:
+            logger.info("Startup scan synced %d existing Discord threads into posted.db.", synced)
 
     async def _check_quotes_cookie_status(self) -> None:
         raw_count = self.scraper.last_page0_counts.pop("quotes", None)
