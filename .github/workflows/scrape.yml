@@ -39,7 +39,7 @@ jobs:
           DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
           DISCORD_GUILD_ID: ${{ secrets.DISCORD_GUILD_ID }}
           SEED_ON_FIRST_RUN: "false"
-          SCRAPE_SINCE: "2026-12-08T05:00:00+01:00"
+          SCRAPE_SINCE: "2026-12-19T05:50:00+01:00"
           MAX_PAGES_PER_CATEGORY: "100"
           ANIME_HASHTAGS: "#anime,#furry"
           ANIME_KEYWORDS: "anime,furry,#animeskin,#itasha"
