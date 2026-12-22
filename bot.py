@@ -370,14 +370,15 @@ class WTLiveBot(discord.Client):
                 continue
 
             msg_id, thread_id = await self._publish_post(target_channel, post)
-            self.store.mark_seen(
-                post_id=post.post_id,
-                category_key=spec.key,
-                is_anime=post.is_anime,
-                discord_message_id=msg_id,
-                discord_thread_id=thread_id,
-                lang_group=post.lang_group,
-            )
+            if msg_id is not None or thread_id is not None:
+                self.store.mark_seen(
+                    post_id=post.post_id,
+                    category_key=spec.key,
+                    is_anime=post.is_anime,
+                    discord_message_id=msg_id,
+                    discord_thread_id=thread_id,
+                    lang_group=post.lang_group,
+                )
 
     async def _publish_post(
         self,
