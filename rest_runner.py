@@ -255,3 +255,49 @@ async def run_once(settings: Settings) -> None:
                 await asyncio.sleep(settings.category_delay_seconds)
     finally:
         store.close()
+
+
+async def backfill_reactions(settings: Settings) -> None:
+    """Add 👍 reaction to any existing bot post in the 20 channels missing it."""
+    async with aiohttp.ClientSession() as session:
+        discord_rest = DiscordRestClient(session, settings.discord_token)
+        me = await discord_rest._request("GET", "/users/@me")
+        bot_id = str(me["id"])
+        raw_channels = await discord_rest.get_guild_channels(settings.guild_id)
+        channel_map = _resolve_channels_rest(raw_channels, settings)
+
+        added = 0
+        for ch in channel_map.values():
+            ch_id = int(ch["id"])
+            before: str | None = None
+            while True:
+                path = f"/channels/{ch_id}/messages?limit=100"
+                if before:
+                    path += f"&before={before}"
+                msgs = await discord_rest._request("GET", path)
+                if not msgs:
+                    break
+
+                for msg in msgs:
+                    if str((msg.get("author") or {}).get("id")) != bot_id:
+                        continue
+                    if not msg.get("embeds"):
+                        continue
+                    has_thumbs_up = any(
+                        (r.get("emoji") or {}).get("name") == "👍" and r.get("me")
+                        for r in (msg.get("reactions") or [])
+                    )
+                    if has_thumbs_up:
+                        continue
+                    await discord_rest._request(
+                        "PUT",
+                        f"/channels/{ch_id}/messages/{msg['id']}/reactions/%F0%9F%91%8D/@me",
+                    )
+                    added += 1
+                    await asyncio.sleep(0.3)
+
+                if len(msgs) < 100:
+                    break
+                before = str(msgs[-1]["id"])
+
+        logger.info("Backfilled 👍 reaction on %d existing messages.", added)

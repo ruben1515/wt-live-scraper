@@ -9,7 +9,7 @@ import sys
 
 from bot import WTLiveBot
 from config import Settings
-from rest_runner import run_once
+from rest_runner import backfill_reactions, run_once
 
 
 def main() -> None:
@@ -18,6 +18,11 @@ def main() -> None:
         "--once",
         action="store_true",
         help="Run a single scrape/post pass via Discord REST API and exit (for cron / GitHub Actions).",
+    )
+    parser.add_argument(
+        "--backfill-reactions",
+        action="store_true",
+        help="Add 👍 reaction to existing bot posts that don't have one yet, then exit.",
     )
     args = parser.parse_args()
 
@@ -28,7 +33,9 @@ def main() -> None:
     )
 
     settings = Settings.from_env()
-    if args.once:
+    if args.backfill_reactions:
+        asyncio.run(backfill_reactions(settings))
+    elif args.once:
         asyncio.run(run_once(settings))
     else:
         bot = WTLiveBot(settings)
