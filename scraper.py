@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 import asyncio
 import logging
 import re
@@ -157,6 +158,26 @@ class WTLiveScraper:
 
         return anime_ids
 
+    async def _upgrade_video_thumbnail(
+        self,
+        session: aiohttp.ClientSession,
+        post: ParsedPost,
+    ) -> ParsedPost:
+        """Upgrade YouTube hqdefault.jpg to maxresdefault.jpg when available."""
+        if not post.image_urls:
+            return post
+        first = post.image_urls[0]
+        if "i.ytimg.com/" not in first or "hqdefault.jpg" not in first:
+            return post
+        maxres = first.replace("hqdefault.jpg", "maxresdefault.jpg")
+        try:
+            async with session.head(maxres, timeout=self.timeout) as resp:
+                if resp.status == 200:
+                    return replace(post, image_urls=(maxres,) + post.image_urls[1:])
+        except Exception:
+            pass
+        return post
+
     async def fetch_category(
         self,
         session: aiohttp.ClientSession,
@@ -230,6 +251,7 @@ class WTLiveScraper:
                     force_anime=is_anime_match,
                 )
                 if self.is_after_cutoff(parsed):
+                    parsed = await self._upgrade_video_thumbnail(session, parsed)
                     posts.append(parsed)
             except Exception:
                 logger.exception("Failed to parse post in %s: %r", category.key, raw.get("id"))
@@ -258,13 +280,14 @@ class WTLiveScraper:
                             int(raw.get("created") or 0),
                             lang=lang,
                         )
-                        return parse_post(
+                        parsed = parse_post(
                             raw,
                             base_url=self.base_url,
                             anime_hashtags=self.anime_hashtags,
                             anime_keywords=self.anime_keywords,
                             force_anime=(post_id in anime_ids),
                         )
+                        return await self._upgrade_video_thumbnail(session, parsed)
                 if page + 1 < self.max_pages and self.page_delay_seconds > 0:
                     await asyncio.sleep(self.page_delay_seconds)
         return None

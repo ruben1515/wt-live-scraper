@@ -171,11 +171,17 @@ def parse_post(
     )
 
     images_raw = raw.get("images") or []
-    image_urls = tuple(
+    image_urls_list = [
         str(img["src"]).replace("_lq/", "_mq/")
         for img in images_raw
         if isinstance(img, dict) and img.get("src")
-    )
+    ]
+    if not image_urls_list:
+        video_info = raw.get("video_info")
+        if isinstance(video_info, dict) and video_info.get("image"):
+            v_img = str(video_info["image"]).replace("mqdefault.jpg", "hqdefault.jpg")
+            image_urls_list.append(v_img)
+    image_urls = tuple(image_urls_list)
 
     file_raw = raw.get("file") if isinstance(raw.get("file"), dict) else None
     file_name = str(file_raw["name"]) if file_raw and file_raw.get("name") else None

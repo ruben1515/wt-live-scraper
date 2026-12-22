@@ -237,6 +237,22 @@ class ParserAndStorageTests(unittest.TestCase):
         self.assertEqual(found.post_id, 502)
         self.assertEqual(found.title, "Maus.")
 
+    def test_video_info_thumbnail_extracted_and_upgraded(self) -> None:
+        raw = {
+            "id": 1254063,
+            "type": "video",
+            "images": [],
+            "video_info": {
+                "type": "youtube",
+                "image": "https://i.ytimg.com/vi/xkKBRKhCUPo/mqdefault.jpg",
+            },
+        }
+        parsed = parse_post(raw)
+        self.assertEqual(
+            parsed.image_urls,
+            ("https://i.ytimg.com/vi/xkKBRKhCUPo/hqdefault.jpg",),
+        )
+
     def test_anime_keywords_and_db_move(self) -> None:
         raw = {
             "id": 1253930,
