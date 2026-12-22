@@ -88,6 +88,15 @@ class DiscordRestClient:
             )
             thread_id = int(thread["id"])
 
+        if msg_id is not None:
+            try:
+                await self._request(
+                    "PUT",
+                    f"/channels/{channel_id}/messages/{msg_id}/reactions/%F0%9F%91%8D/@me",
+                )
+            except Exception:
+                logger.warning("Could not add 👍 reaction to message %s (check Add Reactions permission).", msg_id)
+
         if len(post.image_urls) > 1:
             for img_url in post.image_urls[1:10]:
                 await self._request(

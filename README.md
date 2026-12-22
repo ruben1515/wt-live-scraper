@@ -20,6 +20,7 @@ Scrapes new posts from `live.warthunder.com` (`get_regular/` endpoints) across a
      - `Send Messages in Threads`
      - `Create Public Threads`
      - `Embed Links`
+     - `Add Reactions`
      - `Manage Threads` *(needed for `/move-anime`)*
      - `Manage Messages` *(needed for `/move-anime`)*
 

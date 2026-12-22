@@ -397,6 +397,11 @@ class WTLiveBot(discord.Client):
                     auto_archive_duration=1440,
                 )
 
+            try:
+                await message.add_reaction("👍")
+            except discord.HTTPException:
+                logger.warning("Could not add 👍 reaction to message %s (check Add Reactions permission).", message.id)
+
             # Post any additional preview images inside the thread, or a short link so Discord always shows "See Thread"
             if len(post.image_urls) > 1:
                 extra_urls = post.image_urls[1:10]
