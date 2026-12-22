@@ -53,3 +53,10 @@ jobs:
         with:
           path: data/posted.db
           key: wt-live-db-${{ github.run_id }}
+
+      - name: Upload posted.db artifact for migration
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: posted-db
+          path: data/posted.db
