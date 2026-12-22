@@ -65,7 +65,7 @@ class DiscordRestClient:
                 f"/channels/{channel_id}/threads",
                 {
                     "name": post.title,
-                    "auto_archive_duration": 1440,
+                    "auto_archive_duration": 4320,
                     "message": {"embeds": [embed_dict]},
                 },
             )
@@ -83,7 +83,7 @@ class DiscordRestClient:
                 f"/channels/{channel_id}/messages/{msg_id}/threads",
                 {
                     "name": post.title,
-                    "auto_archive_duration": 1440,
+                    "auto_archive_duration": 4320,
                 },
             )
             thread_id = int(thread["id"])

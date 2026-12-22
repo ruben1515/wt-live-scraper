@@ -189,7 +189,7 @@ class WTLiveBot(discord.Client):
                 new_message = await target_channel.send(embed=embed)
                 new_thread = await new_message.create_thread(
                     name=old_thread.name,
-                    auto_archive_duration=1440,
+                    auto_archive_duration=4320,
                 )
 
             for content in extra_contents:
@@ -394,7 +394,7 @@ class WTLiveBot(discord.Client):
                 message = await channel.send(embed=embed)
                 thread = await message.create_thread(
                     name=post.title,
-                    auto_archive_duration=1440,
+                    auto_archive_duration=4320,
                 )
 
             try:

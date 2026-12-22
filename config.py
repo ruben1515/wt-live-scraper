@@ -47,6 +47,7 @@ class Settings:
     anime_hashtags: tuple[str, ...]
     anime_keywords: tuple[str, ...]
     database_path: str
+    seed_db_url: str
     wt_live_base_url: str
     wt_live_cookie: str
     wt_live_languages: tuple[str, ...]
@@ -95,6 +96,7 @@ class Settings:
             anime_hashtags=hashtags or ("#anime",),
             anime_keywords=keywords,
             database_path=os.getenv("DATABASE_PATH", "data/posted.db").strip(),
+            seed_db_url=os.getenv("SEED_DB_URL", "").strip(),
             wt_live_base_url=os.getenv("WT_LIVE_BASE_URL", "https://live.warthunder.com").rstrip("/"),
             wt_live_cookie=os.getenv("WT_LIVE_COOKIE", "").strip(),
             wt_live_languages=languages or ("en",),
