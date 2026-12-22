@@ -413,10 +413,11 @@ class WTLiveBot(discord.Client):
                     auto_archive_duration=4320,
                 )
 
-            try:
-                await message.add_reaction("👍")
-            except discord.HTTPException:
-                logger.warning("Could not add 👍 reaction to message %s (check Add Reactions permission).", message.id)
+            if not isinstance(channel, discord.ForumChannel):
+                try:
+                    await message.add_reaction("👍")
+                except discord.HTTPException:
+                    logger.warning("Could not add 👍 reaction to message %s (check Add Reactions permission).", message.id)
 
             # Post hashtags + extra preview images (or WT Live link) inside the thread
             tags_line = " ".join(post.hashtags)

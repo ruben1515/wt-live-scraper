@@ -94,7 +94,7 @@ class DiscordRestClient:
             )
             thread_id = int(thread["id"])
 
-        if msg_id is not None:
+        if msg_id is not None and channel_type != 15:
             try:
                 await self._request(
                     "PUT",
